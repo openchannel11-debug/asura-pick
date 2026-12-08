@@ -164,6 +164,8 @@ td.num{white-space:nowrap}
 .srow>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .foot{margin:24px 0 8px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
 @media(prefers-reduced-motion:reduce){.ball i,h1::before,h1::after{animation:none}}
+.intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(8, 10, 30, .85); cursor: pointer; }
+.intro img { max-width: min(92vw, 640px); height: auto; border: 2px solid #ff3dbb; border-radius: 12px; box-shadow: 0 0 24px #ff3dbb88; }
 </style>
 </head>
 <body>
@@ -478,7 +480,11 @@ $('#form').addEventListener('submit', e => {
   for (const f of fields) st[f] = $('#' + f).value;
   save();
   const go = $('#go'); go.disabled = true; go.textContent = '계산 중…';
+  // 추천 전 intro.gif 3초 (사용자 요청). 화면 클릭하면 바로 닫힘
+  const intro = el('div', { className: 'intro', onclick: () => intro.remove() }, el('img', { src: 'intro.gif', alt: '아수라발발타' }));
+  document.body.append(intro);
   setTimeout(() => {
+    intro.remove();
     const num = v => (v === '' || v == null || !(+v > 0) ? null : +v);
     const total = num(st.total), minHit = num(st.minHit), vmin = num(st.voteMin), vmax = num(st.voteMax);
     let res;
@@ -497,7 +503,7 @@ $('#form').addEventListener('submit', e => {
     if (orig.length) renderSlips();
     else { $('#slips').replaceChildren(el('p', { className: 'empty' }, res.reason)); ctl(); }
     go.disabled = false; go.textContent = '조합 추천';
-  }, 20);
+  }, 3000);
 });
 
 const fetchPast = ts => fetch(`past/${ts}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
