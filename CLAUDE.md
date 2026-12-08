@@ -2,7 +2,7 @@
 
 (이전 이름: 신이내린원PiCk. 프로젝트 폴더 이름은 그대로 `신이내린원PiCk`)
 
-베트맨 **프로토 승부식** 픽 추천 사이트 (개인용: 본인 + 지인 몇 명). claude.ai 아티팩트 링크로 게시.
+베트맨 **프로토 승부식** 픽 추천 사이트 (개인용: 본인 + 지인 몇 명). GitHub Pages로 게시 (claude.ai 아티팩트는 보조 사본) → '호스팅' 절.
 
 ## 범위
 - 승부식만. **기록식은 분석하지 않음.**
@@ -22,6 +22,8 @@ data/raw/              수집 원본 캐시 (게시 안 함)
 site/index.html        아티팩트 페이지
 site/recommend.js      추천 로직 (빔 서치)
 site/data.json         페이지가 읽는 데이터
+update.bat             수동 갱신 (수집 → 커밋 → push)
+.github/workflows/pages.yml  site/ → GitHub Pages 배포
 ```
 - 아티팩트 페이지는 betman을 직접 못 읽음(CORS/CSP) → 수집 후 data.json을 함께 게시.
 - 해외 서버에서 betman 접속이 끊긴 적 있음 → 수집은 로컬 PC에서.
@@ -59,9 +61,20 @@ site/data.json         페이지가 읽는 데이터
   유형 테두리: 승무패·승패 시안 / 핸디캡 보라 / 언더오버 노랑 / 홀짝 민트 / 승N패 하늘 / 기타 회보라.
 - UI/UX Pro Max 스킬 규칙: 글로우는 제목·테두리·버튼에만, 본문 대비 4.5:1 이상, 애니메이션 최대 2개.
 
+## 호스팅
+- **주 호스팅: GitHub Pages** — https://openchannel11-debug.github.io/asura-pick/
+  - 저장소: https://github.com/openchannel11-debug/asura-pick (public)
+  - `.github/workflows/pages.yml`: `main`에 `site/**` 변경이 push되면 `site/` 폴더를 그대로 배포(빌드 없음). Actions 탭에서 수동 실행(workflow_dispatch)도 가능.
+  - 페이지는 상대경로(`./recommend.js`, `data.json`)만 사용 → `/asura-pick/` 하위경로에서 동작. 절대경로(`/...`) 쓰지 말 것.
+  - `.gitignore`: `data/raw/`(수집 캐시, 100MB+)는 절대 push하지 않음.
+- **보조: claude.ai 아티팩트**(아래 '아티팩트' 절) — 자동 갱신되지 않는 사본. 필요할 때만 Claude로 수동 재게시.
+
 ## 갱신 절차
-1. `python collector/collect.py`
-2. Claude에게 "갱신해줘" → `site/data.json`만 publish_files(patch)로 재게시
+1. 프로젝트 폴더의 `update.bat` 더블클릭 (Claude·토큰 불필요)
+   - `collector/collect.py` 실행 → `site/data.json` 변경 시 커밋·push → 1~2분 뒤 Pages 반영
+   - 변경 없으면 "변경된 데이터 없음" 출력. 수집/push 실패 시 한글 오류 후 멈춤.
+2. 예약 실행(작업 스케줄러)은 쓰지 않음. 수동 갱신만.
+- 이 저장소의 커밋 작성자는 repo 로컬 설정(`.git/config`의 user.name/email, GitHub noreply 주소)을 씀.
 
 ## 검증
 - `python collector/collect.py --selfcheck`
@@ -110,4 +123,4 @@ site/data.json         페이지가 읽는 데이터
 - URL: https://claude.ai/artifact/PcG2ZJWRt3zjrMXK1PgMpN (처음엔 본인만 볼 수 있음. 공유는 claude.ai 화면의 공유 버튼에서)
 - 게시 파일: site/index.html, site/recommend.js, site/data.json (fixture-data.json은 게시하지 않음)
 - OneDrive 폴더 파일은 하드링크 문제로 publish_files가 거부할 수 있음 → 세션 scratchpad로 복사한 뒤 그 사본을 게시
-- 갱신 시: publish_files(slug, base_version=get_artifact로 확인한 최신 버전, files=[data.json])
+- 보조 사본이라 자동 갱신 안 됨. 수동 재게시할 때만: publish_files(slug, base_version=get_artifact로 확인한 최신 버전, files=[data.json])
