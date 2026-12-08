@@ -79,7 +79,13 @@ update.bat             수동 갱신 (수집 → 커밋 → push)
    - 시작 시 `git pull --rebase --autostash`(여러 PC에서 갱신 대비), `site/data.json`+`site/past/` 커밋. `update.bat auto`는 끝에서 pause 안 함(작업 스케줄러용).
    - GitHub Actions(미국 러너)에서는 betman이 연결을 끊음(2026-12-09 확인, Connection reset) → 서버 수집 불가.
    - 변경 없으면 "변경된 데이터 없음" 출력. 수집/push 실패 시 한글 오류 후 멈춤.
-2. 예약 실행(작업 스케줄러)은 쓰지 않음. 수동 갱신만.
+2. 상시 켜둔 집 노트북(같은 저장소 clone)이 작업 스케줄러로 `update.bat auto`를 30분마다 실행하는 구성으로 전환 중 (2026-12-09 결정).
+
+## 운영 방식 (개발 PC ↔ 수집 노트북)
+- **개발 PC(이 폴더)**: 코드만 수정해서 push. `update.bat`/`data.json` 커밋은 하지 않음(데이터 커밋은 노트북 전담 → 충돌 방지).
+- **수집 노트북**: 실행마다 `git pull`로 최신 코드를 받아 수집·push. 노트북 폴더 파일은 직접 수정하지 않음.
+- push 전 반드시: `git pull --rebase` (노트북이 30분마다 data 커밋을 올리므로) + 검증 두 명령 통과. 깨진 collect.py를 push하면 노트북 수집이 실패함.
+- Pages 배포가 GitHub 쪽 오류("No artifacts named github-pages")로 실패하면 Actions에서 해당 실행을 Re-run.
 - 이 저장소의 커밋 작성자는 repo 로컬 설정(`.git/config`의 user.name/email, GitHub noreply 주소)을 씀.
 
 ## 검증
