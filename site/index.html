@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>아수라발발타</title>
+<meta name="claude:search" content="프로토 승부식 픽 추천 페이지입니다. 종목과 유형으로 발매중 경기를 거르고, 포함 경기 수와 조합 총배당 목표, 경기별 배당 범위를 넣으면 조합을 추천해 네온 카드로 보여줍니다. 카드에서 경기별 픽을 바꾸거나 경기를 빼면 총배당과 적중확률이 바로 다시 계산됩니다. 미러볼과 레이저, 네온 격자 바닥이 있는 네온 노래방 스타일 화면입니다. 경기별 배당, 구매현황, 상대전적과 배당구간별 실제 적중률 통계도 함께 봅니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+/* VOICE: 스포츠면 데스크의 짧은 한국어. 숫자가 먼저, 수식어는 없음.
+   IDEA: 밤의 노래방 무대. 천장에 반쯤 걸린 미러볼과 레이저, 네온 격자 바닥 위에 조합 카드가 네온사인처럼 뜬다.
+   PICTURE: 이미지 없음. 미러볼·레이저·격자 바닥·빛 점 모두 CSS 그라디언트. 움직이는 건 제목 반짝임과 미러볼 회전 둘뿐.
+   COLOUR: 남색 바탕(#3a1a9e→#160b52→#07041f) + 네온 시안 #2ef2ff·핑크 #ff3dbb, 글자 #f1f0ff·#c8c4ff·#a9a4e0. 라이트/다크 구분 없이 밤 하나.
+   TYPE: 제목 Black Han Sans, 본문 IBM Plex Sans KR 400/600/700, 숫자는 tabular-nums. 본문 15px, 입력 16px. 글로우는 제목·테두리·버튼에만.
+   LAYOUT: 미러볼 아래 머리 띠 → 종목 칩 → [조건 폼 | 조합 카드] 2단(좁으면 1단) → 경기표/통계 탭 → 한 줄 고지. */
+:root{color-scheme:dark;   /* data-theme(light/dark) 무시: 밤 화면 하나로 고정 */
+  --bg:#07041f;--panel:rgba(10,6,40,.9);--ink:#f1f0ff;--mute:#c8c4ff;--mute2:#a9a4e0;
+  --cyan:#2ef2ff;--cyanl:#aef9ff;--pink:#ff3dbb;--pinkl:#ff9bdc;--line:rgba(46,242,255,.28);
+  --green:#5cf5a0;--neg:#ff7fcf;--draw:#7d77c4;--ball:clamp(88px,18vw,150px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+/* 장식 레이어: 바탕·레이저(::before)·격자 바닥(::after)·빛 점(i, 정지) */
+.fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse 60% 45% at 50% 0,#3a1a9e,#160b52 45%,#07041f 80%)}
+.fx::before{content:"";position:absolute;inset:0;
+  background:repeating-conic-gradient(from 0deg at 50% 0,rgba(46,242,255,.1) 0 4deg,transparent 4deg 18deg,rgba(255,61,187,.1) 18deg 22deg,transparent 22deg 36deg);
+  -webkit-mask-image:linear-gradient(#000 15%,transparent 85%);mask-image:linear-gradient(#000 15%,transparent 85%)}
+.fx::after{content:"";position:absolute;left:-30%;right:-30%;bottom:0;height:clamp(110px,26vh,220px);
+  background:linear-gradient(transparent,rgba(255,61,187,.25)),repeating-linear-gradient(90deg,rgba(46,242,255,.35) 0 1px,transparent 1px 64px),repeating-linear-gradient(0deg,rgba(46,242,255,.35) 0 1px,transparent 1px 32px);
+  transform:perspective(400px) rotateX(55deg);transform-origin:bottom}
+.fx i{position:absolute;left:0;top:0;width:5px;height:5px;border-radius:50%;
+  box-shadow:4vw 12vh 4px 1px #2ef2ff,11vw 38vh 4px 1px #ff3dbb,7vw 66vh 4px 0 #fff6a8,15vw 84vh 5px 1px #9d7bff,22vw 22vh 3px 0 #fff,27vw 55vh 4px 1px #2ef2ff,
+    33vw 9vh 4px 1px #ff3dbb,38vw 74vh 4px 0 #fff6a8,44vw 31vh 5px 1px #9d7bff,52vw 88vh 4px 1px #2ef2ff,57vw 16vh 4px 0 #fff6a8,61vw 48vh 4px 1px #ff3dbb,
+    66vw 70vh 3px 0 #fff,72vw 27vh 4px 1px #2ef2ff,77vw 92vh 4px 1px #ff3dbb,81vw 58vh 5px 1px #9d7bff,86vw 13vh 4px 0 #fff6a8,90vw 40vh 4px 1px #2ef2ff,
+    94vw 77vh 4px 1px #ff3dbb,96vw 23vh 3px 0 #fff,18vw 6vh 4px 1px #2ef2ff,48vw 60vh 4px 1px #ff3dbb,69vw 5vh 5px 1px #9d7bff,8vw 95vh 4px 1px #2ef2ff}
+.ball{position:absolute;left:50%;top:calc(var(--ball) * -.47);width:var(--ball);height:var(--ball);margin-left:calc(var(--ball) / -2);
+  border-radius:50%;overflow:hidden;pointer-events:none;box-shadow:0 0 40px 8px rgba(190,205,255,.4)}
+.ball i{display:block;height:100%;animation:spin 18s linear infinite;
+  background:repeating-linear-gradient(0deg,rgba(10,10,40,.55) 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,rgba(10,10,40,.55) 0 1px,transparent 1px 10px),
+    radial-gradient(circle at 35% 70%,#fff,#b9c4ff 30%,#6a5fd6 65%,#241a6b)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:calc(var(--ball) * .53 + 8px) 12px 12px}
+.num,td.num,.odds{font-variant-numeric:tabular-nums}
+/* 제목: 정적 글로우는 text-shadow, 반짝임은 위에 겹친 복제 글자(::after)의 background-position, 숨쉬기는 아래 글로우 층(::before)의 opacity */
+h1{position:relative;isolation:isolate;margin:0;font:400 clamp(38px,9vw,64px)/1.05 "Black Han Sans",sans-serif;white-space:nowrap;
+  color:#bff9ff;text-shadow:0 0 6px #2ef2ff,0 0 18px #2ef2ff,0 0 36px #00b3ff}
+h1 em{font-style:normal;color:#ffcdef;text-shadow:0 0 6px #ff3dbb,0 0 18px #ff3dbb,0 0 36px #ff0090}
+h1::before,h1::after{content:attr(data-text);content:attr(data-text) / "";position:absolute;left:0;top:0;color:transparent;pointer-events:none}
+h1::before{z-index:-1;text-shadow:0 0 26px rgba(205,215,255,.85);opacity:.3;animation:breathe 5s ease-in-out infinite}
+h1::after{text-shadow:none;background:linear-gradient(105deg,transparent 44%,rgba(255,255,255,.95) 50%,transparent 56%) 100% 0/300% 100% no-repeat;
+  -webkit-background-clip:text;background-clip:text;animation:sweep 5s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.75}}
+@keyframes sweep{to{background-position:0 0}}
+h2{font-size:18px;margin:0 0 4px;color:var(--pinkl);text-shadow:0 0 10px rgba(255,61,187,.55)}
+.mast{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:flex-end;justify-content:space-between;border-bottom:2px solid var(--cyan);box-shadow:0 8px 12px -10px var(--cyan);padding-bottom:12px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--mute);font-size:13px;min-width:0}
+.warn{color:var(--pinkl);font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0}
+button,select,input{font:inherit;font-size:16px;color:inherit;min-height:44px}
+button{cursor:pointer;border:2px solid var(--cyan);background:var(--panel);color:var(--cyanl);border-radius:10px;padding:0 16px;font-weight:700}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--cyan);color:#07041f;box-shadow:0 0 14px var(--cyan)}
+select,input{background:#07041f;border:1px solid var(--cyan);border-radius:8px;padding:0 10px;min-width:0;width:100%}
+option{background:#120a3a;color:var(--ink)}
+::placeholder{color:var(--mute2);opacity:1}
+.bar select{width:auto;border:2px solid var(--pink);background:#120a3a;border-radius:10px}
+.work{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.work>*{min-width:0}
+@media(min-width:760px){.work{grid-template-columns:290px minmax(0,1fr)}}
+form{background:var(--panel);border:2px solid var(--pink);border-radius:14px;box-shadow:0 0 22px rgba(255,61,187,.6),inset 0 0 18px rgba(255,61,187,.25);
+  padding:18px;display:grid;gap:12px;align-content:start}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.go{min-height:52px;border-color:#ffe6f6;background:var(--pink);color:#fff;font-size:19px;box-shadow:0 0 22px var(--pink),0 0 44px rgba(255,61,187,.5)}
+.go:disabled{opacity:.6}
+.hint{font-size:12px;color:var(--mute2);margin:0}
+.slips{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-content:start}
+/* 1열/2열 토글: 1000px 미만은 어차피 1열이라 숨김. 1열 넓은 카드에선 버튼·막대를 같은 폭으로 제한 */
+.res{display:grid;gap:8px;align-content:start}
+.ctl{display:flex;gap:8px;justify-self:end}.ctl[hidden]{display:none}
+.cols{display:none}
+.cols button{min-width:64px;border-radius:10px 0 0 10px}.cols button+button{border-radius:0 10px 10px 0;border-left:0}
+@media(min-width:1000px){.cols:not([hidden]){display:flex}.slips:not(.one){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .slips.one .marks,.slips.one .lv{max-width:520px}}
+.empty{margin:0;color:var(--mute);padding:16px;border:1px dashed rgba(46,242,255,.5);border-radius:14px;background:var(--panel)}
+.slip{background:rgba(14,9,52,.92);border:2px solid var(--cyan);border-radius:14px;box-shadow:0 0 24px rgba(46,242,255,.5);padding:14px 16px;min-width:0}
+.slip header{display:flex;gap:8px;align-items:center;color:var(--cyanl);border-bottom:1px solid rgba(46,242,255,.5);padding-bottom:8px}
+.slip header span{flex:1;font-size:13px;color:var(--mute)}
+.slip .copy{border-color:var(--pink);color:var(--pinkl);background:transparent;min-width:64px}
+.slip ol{list-style:none;margin:0;padding:0}
+/* 경기 한 줄: [메타 | ×] [경기·상대전적 | p%] [W | D | L 버튼] [구매현황 막대: 버튼 줄과 같은 폭] */
+.slip li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:7px 12px;min-width:0;align-items:center;
+  grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"when rm" "teams pp" "marks marks" "lv lv"}
+.slip li>.when{grid-area:when}.slip li>.rm{grid-area:rm;justify-self:end}.slip li>.teams{grid-area:teams}
+.slip li>.marks{grid-area:marks}.slip li>.lv{grid-area:lv;min-width:0}.slip li>.pp{grid-area:pp;justify-self:end}
+/* 메타 → 7px → 유형 알약 → 7px → 경기명 (메타 블록은 행 아래로, 경기명은 행 위로 붙여 간격을 같게) */
+.when{font-size:12px;color:var(--mute2);display:grid;gap:7px;justify-items:start;min-width:0}
+.slip li>.when{align-self:end}.slip li>.teams{align-self:start}
+/* 유형 알약: 계열별 테두리·글자색(--pc 테두리/글로우, --pt 글자). 글로우는 테두리에만 */
+.bt{--pc:var(--cyan);--pt:var(--cyanl);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 10px;border:1px solid var(--pc);border-radius:999px;
+  color:var(--pt);background:color-mix(in srgb,var(--pc) 8%,transparent);box-shadow:0 0 6px color-mix(in srgb,var(--pc) 45%,transparent)}
+.bt.hc{--pc:#b58cff;--pt:#ddccff}.bt.ou{--pc:#ffd23d;--pt:#ffeaa6}.bt.oe{--pc:#3df5c0;--pt:#b6ffe9}.bt.wn{--pc:#5cb8ff;--pt:#c6e5ff}.bt.etc{--pc:#9a96c8;--pt:#d8d6f0}
+/* 부호·언더오버 색: 음수/언더 빨강, 양수/오버 주황. 눌린 픽 버튼은 어두운 글자 유지 */
+.c-neg{color:#ff5a5a}.c-pos{color:#ffa53d}
+.ov[aria-pressed=true] span{color:inherit}
+.teams{font-weight:700;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.hh{font-weight:400;font-size:13px;color:var(--mute)}
+.marks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ov{min-width:0;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ph{min-height:44px;border:2px solid rgba(46,242,255,.3);border-radius:10px;background:var(--panel);opacity:.4}
+.ov[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#1a0630;box-shadow:0 0 10px var(--pink)}
+.rm{min-width:44px;padding:0;border-color:rgba(46,242,255,.55);background:transparent;color:var(--mute);font-size:22px;line-height:1}
+.pp{font-size:30px;color:var(--cyanl);font-variant-numeric:tabular-nums}
+/* 카드 구매현황: 칸 안에 "라벨 %", 좁으면 숫자만(컨테이너 쿼리), 8% 미만은 글자 없음(aria-label·title에 전체) */
+.vbar.big{height:24px;margin:0}
+.vbar.big i{container-type:inline-size;display:flex;gap:4px;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;
+  font-style:normal;font-weight:700;font-size:12px;line-height:1;color:#1a0630;font-variant-numeric:tabular-nums}
+@container (max-width:62px){.vbar.big .t{display:none}}
+@container (max-width:26px){.vbar.big span{display:none}}
+@media(max-width:520px){.pp{font-size:24px}}
+.slip footer{display:flex;flex-wrap:wrap;gap:4px 18px;padding-top:8px}
+.kv small{display:block;font-size:12px;color:var(--mute2)}
+.kv b{font-size:22px;font-variant-numeric:tabular-nums}
+.kv:first-child b{color:var(--cyanl)}.kv:nth-child(2) b{color:var(--pinkl)}
+.pos{color:var(--green)}.neg{color:var(--neg)}
+.tabs{display:flex;margin-top:22px;border-bottom:2px solid var(--cyan)}
+.tabs button{border:0;border-radius:10px 10px 0 0;background:transparent;color:var(--mute)}
+.tabs [aria-selected=true]{background:var(--cyan);color:#07041f}
+.scroll{overflow-x:auto;background:var(--panel);border:2px solid var(--cyan);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--cyanl);font-weight:600;white-space:nowrap}
+td.num{white-space:nowrap}
+.odds span{display:inline-block;margin-right:8px;white-space:nowrap}
+.odds small,.mute{color:var(--mute)}
+.tag{margin-left:6px;font-size:11px;border:1px solid var(--mute2);color:var(--mute);padding:0 4px;border-radius:4px}
+.h2h summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:44px;display:flex;align-items:center}
+.h2h ul{margin:0 0 6px;padding-left:16px;font-size:12px;font-variant-numeric:tabular-nums}
+.vote{min-width:150px}
+.vbar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.1);margin:4px 0 2px}
+.vbar i.W{background:var(--cyan)}.vbar i.D{background:var(--draw)}.vbar i.L{background:var(--pink)}
+.vote small{font-size:11px;color:var(--mute);white-space:nowrap}
+.more{width:100%;margin-top:8px}
+.stats{background:var(--panel);border:2px solid var(--cyan);border-radius:14px;padding:14px}
+.srow{display:grid;grid-template-columns:3em minmax(0,1fr) 13.5em;gap:8px;align-items:center;padding:3px 0;font-size:13px}
+.track{position:relative;height:14px;background:rgba(255,255,255,.08)}
+.track .act{position:absolute;inset:0 auto 0 0;background:var(--cyan)}
+.track .imp{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--pink)}
+.srow>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot{margin:24px 0 8px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
+@media(prefers-reduced-motion:reduce){.ball i,h1::before,h1::after{animation:none}}
+</style>
+</head>
+<body>
+<div class="fx" aria-hidden="true"><i></i></div>
+<div class="ball" aria-hidden="true"><i></i></div>
+<div class="wrap">
+  <header class="mast"><h1 data-text="아수라발발타">아수라<em>발발타</em></h1><div class="meta" id="meta">불러오는 중…</div></header>
+  <div class="bar" id="filters" aria-label="필터"><div class="bar" id="chips" style="padding:0"></div>
+    <select id="betType" aria-label="유형 필터"></select></div>
+  <div class="work">
+    <form id="form">
+      <h2>조합 조건</h2>
+      <label>포함 경기 수<select id="legs"></select></label>
+      <div class="two"><label>총배당 목표<input id="total" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 10"></label>
+        <label>허용폭 %<input id="tol" type="number" inputmode="decimal" step="1" min="1" max="100" placeholder="10"></label></div>
+      <div class="two"><label>경기별 최소<input id="min" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 1.3"></label>
+        <label>경기별 최대<input id="max" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 2.5"></label></div>
+      <p class="hint">빈칸은 제한 없음. 발매중이고 마감 전인 경기만, 같은 경기는 한 조합에 하나만 넣습니다.</p>
+      <button class="go" id="go">조합 추천</button>
+    </form>
+    <div class="res">
+      <div class="ctl" id="ctl" hidden><button type="button" id="reset">초기화</button>
+        <div class="cols" role="group" aria-label="조합 카드 배치"><button type="button" class="chip" data-cols="1">1열</button><button type="button" class="chip" data-cols="2">2열</button></div></div>
+      <section class="slips" id="slips" aria-live="polite"><p class="empty">조건을 정하고 [조합 추천]을 누르세요.</p></section>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="games">발매 경기</button>
+    <button type="button" role="tab" data-tab="stats">배당구간 적중률</button>
+  </div>
+  <section id="games">
+    <div class="bar"><span class="mute" id="count"></span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>시간</th><th>리그</th><th>경기</th><th>유형</th><th>배당</th><th>구매현황</th></tr></thead>
+      <tbody id="tbody"></tbody></table></div>
+    <button type="button" class="more" id="more" hidden></button>
+  </section>
+  <section id="stats" hidden>
+    <div class="bar"><select id="statKey" aria-label="통계 종목·유형"></select>
+      <span class="hint">시안 막대 = 실제 적중률, 핑크 선 = 배당 내재확률(1/배당, 구간 중앙). 막대가 선을 넘으면 시장이 덜 쳐준 구간.</span></div>
+    <div class="stats" id="statRows"></div>
+  </section>
+  <p class="foot">참고용 정보이며 적중을 보장하지 않습니다.</p>
+</div>
+<script type="module">
+import { recommend, estimateP, comboTotals } from './recommend.js';
+{
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e ? (e[k] = v) : e.setAttribute(k, v);
+  e.append(...kids.flat(2).filter(k => k != null && k !== false));
+  return e;
+};
+const KEY = 'sinpick.v1';
+const st = { sports: [], betType: '', legs: 3, total: '', tol: '10', min: '', max: '', tab: 'games', statKey: '', cols: 2 };
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+// 카드 열 수: 클래스만 바꿈(재렌더 없음 → 픽 편집·삭제 유지)
+function setCols(n) {
+  st.cols = n === 1 ? 1 : 2;
+  $('#slips').classList.toggle('one', st.cols === 1);
+  for (const b of document.querySelectorAll('[data-cols]')) b.setAttribute('aria-pressed', String(+b.dataset.cols === st.cols));
+}
+for (const b of document.querySelectorAll('[data-cols]')) b.onclick = () => { setCols(+b.dataset.cols); save(); };
+setCols(st.cols);
+
+const tf = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const df = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit' });
+const when = ms => tf.format(ms), pct = x => (x * 100).toFixed(1) + '%';
+// 유형 표기(표·카드 공용): 핸디캡 기준점은 부호색(-빨강, +주황, + 붙임), 언더오버는 '언더' 빨강·'오버' 주황, 합계 기준점은 중립
+const signed = r => r.betType.includes('핸디캡');
+const lineTxt = r => r.line == null ? r.betType : `${r.betType} ${r.line > 0 && signed(r) ? '+' : ''}${r.line}`;
+const ouCls = s => s === '언더' ? 'c-neg' : s === '오버' ? 'c-pos' : '';
+const btFam = bt => bt.includes('핸디캡') ? 'hc' : bt.includes('언더오버') ? 'ou' : bt.includes('홀짝') ? 'oe'
+  : bt.includes('승N패') ? 'wn' : /승무패|승패|아웃라이트|더블찬스/.test(bt) ? 'main' : 'etc';
+function typeEls(r) {
+  const bt = r.betType, i = bt.indexOf('언더오버');
+  const out = i < 0 ? [bt] : [bt.slice(0, i), el('span', { className: 'c-neg' }, '언더'), el('span', { className: 'c-pos' }, '오버'), bt.slice(i + 4)];
+  if (r.line != null) out.push(' ', signed(r) && r.line !== 0
+    ? el('span', { className: r.line < 0 ? 'c-neg' : 'c-pos' }, `${r.line > 0 ? '+' : ''}${r.line}`) : String(r.line));
+  return out;
+}
+let data, sportName = {}, shown = 50;
+
+async function load() {
+  for (const f of ['data.json', 'fixture-data.json']) {
+    try { const r = await fetch(f); if (r.ok) return [await r.json(), f !== 'data.json']; } catch {}
+  }
+  throw new Error('data.json을 불러오지 못했습니다');
+}
+
+function header(fixture) {
+  const h = data.history || {}, rounds = (data.open_rounds || []).map(r => `${r.round}회`).join(', ');
+  const up = Date.parse(data.updated_at);
+  $('#meta').replaceChildren(
+    el('span', {}, `업데이트 ${isNaN(up) ? '-' : when(up)}`),
+    el('span', {}, `기록 ${h.rounds ?? '-'}회차 · ${(h.matches ?? 0).toLocaleString('ko-KR')}경기 (${h.from_gmTs ?? '-'}~${h.to_gmTs ?? '-'})`),
+    el('span', {}, `발매 ${rounds || '없음'}`),
+    ...(fixture ? [el('span', { className: 'warn' }, '테스트 데이터')] : []));
+}
+
+function filters() {
+  $('#chips').replaceChildren(...Object.entries(sportName).map(([k, n]) => el('button', {
+    type: 'button', className: 'chip', textContent: n, 'aria-pressed': String(st.sports.includes(k)),
+    onclick() { st.sports = st.sports.includes(k) ? st.sports.filter(s => s !== k) : [...st.sports, k]; changed(); },
+  })));
+  const types = [...new Set(data.open.map(r => r.betType))].sort();
+  if (!types.includes(st.betType)) st.betType = '';
+  $('#betType').replaceChildren(el('option', { value: '' }, '유형 전체'), ...types.map(t => el('option', { value: t }, t)));
+  $('#betType').value = st.betType;
+}
+function changed() { save(); shown = 50; filters(); table(); stats(); }
+$('#betType').onchange = e => { st.betType = e.target.value; changed(); };
+
+const rows = () => data.open
+  .filter(r => (!st.sports.length || st.sports.includes(r.sport)) && (!st.betType || r.betType === st.betType))
+  .sort((a, b) => a.startAt - b.startAt || a.matchSeq - b.matchSeq);
+
+function h2hOf(r) {
+  const [a, b] = [r.home, r.away].sort(), x = data.h2h?.[`${r.sport}|${a}|${b}`];
+  if (!x) return null;
+  const flip = r.home !== a;   // 카운트는 정렬상 앞 팀 기준 → 홈 기준으로 뒤집기
+  return { ...x, W: flip ? x.L : x.W, L: flip ? x.W : x.L };
+}
+const h2hRec = x => `${x.W}승 ${x.D}무 ${x.L}패`;
+function h2hEl(r) {
+  const x = h2hOf(r);
+  if (!x) return null;
+  return el('details', { className: 'h2h' },
+    el('summary', {}, `상대전적(홈) ${h2hRec(x)}`),
+    el('ul', {}, (x.games || []).map(([ms, h, aw, sc]) => el('li', {}, `${df.format(ms)} ${h} ${sc} ${aw}`))));
+}
+function voteShares(r) {
+  const v = r.vote;
+  if (!v) return null;
+  const lab = k => r.options.find(o => o.k === k)?.label ?? { W: '승', D: '무', L: '패' }[k];
+  const ks = ['W', 'D', 'L'].filter(k => v[k] > 0 || r.options.some(o => o.k === k));
+  const sum = ks.reduce((s, k) => s + (v[k] || 0), 0) || 1;
+  return ks.map(k => ({ k, lab: lab(k), s: (v[k] || 0) / sum * 100 }));
+}
+const voteTxt = xs => xs.map(x => `${x.lab} ${Math.round(x.s)}%`).join(' · ');
+function voteEl(r) {
+  const xs = voteShares(r);
+  if (!xs) return el('span', { className: 'mute' }, '-');
+  return el('div', { className: 'vote' },
+    el('div', { className: 'vbar' }, xs.map(x => el('i', { className: x.k, style: `width:${x.s}%` }))),
+    el('small', {}, voteTxt(xs)));
+}
+function voteBar(r) {   // 카드용: 칸 안에 라벨·%
+  const xs = voteShares(r);
+  if (!xs) return el('span', { className: 'mute' }, '구매현황 없음');
+  const t = `구매현황 ${voteTxt(xs)}`;
+  return el('div', { className: 'vbar big', role: 'img', 'aria-label': t, title: t },
+    xs.map(x => el('i', { className: x.k, style: `width:${x.s}%` },
+      x.s >= 8 && [el('span', { className: 't' }, `${x.lab} `), el('span', {}, `${Math.round(x.s)}%`)])));
+}
+function table() {
+  const rs = rows();
+  $('#tbody').replaceChildren(...rs.slice(0, shown).map(r => el('tr', {},
+    el('td', { className: 'num' }, when(r.startAt)),
+    el('td', {}, r.league),
+    el('td', {}, el('b', {}, r.home), ' vs ', r.away, r.status === 'before' && el('span', { className: 'tag' }, '발매전'), h2hEl(r)),
+    el('td', {}, typeEls(r)),
+    el('td', { className: 'odds' }, r.options.map(o => el('span', {}, el('small', {}, o.label), ' ', o.odds.toFixed(2)))),
+    el('td', {}, voteEl(r)))));
+  $('#count').textContent = `${rs.length}개 항목`;
+  $('#more').hidden = rs.length <= shown;
+  $('#more').textContent = `더 보기 (${rs.length - shown}개 남음)`;
+}
+$('#more').onclick = () => { shown += 50; table(); };
+
+function stats() {
+  const keys = Object.keys(data.odds_stats || {}).filter(k => {
+    const [s, bt] = k.split('|');
+    return (!st.sports.length || st.sports.includes(s)) && (!st.betType || bt === st.betType);
+  });
+  const sel = $('#statKey');
+  sel.replaceChildren(...keys.map(k => { const [s, bt] = k.split('|'); return el('option', { value: k }, `${sportName[s] || s} · ${bt}`); }));
+  if (!keys.length) { $('#statRows').replaceChildren(el('p', { className: 'mute' }, '선택한 종목·유형의 통계가 없습니다.')); return; }
+  if (!keys.includes(st.statKey)) st.statKey = keys[0];
+  sel.value = st.statKey;
+  const list = Object.entries(data.odds_stats[st.statKey]).filter(([, [n]]) => n > 0).sort((a, b) => a[0] - b[0]);
+  $('#statRows').replaceChildren(...list.map(([b, [n, hit]]) => {
+    const o = +b, act = hit / n, imp = 1 / (o >= 10 ? 10 : o < 3 ? o + 0.05 : o + 0.25), d = act - imp;
+    return el('div', { className: 'srow' },
+      el('span', { className: 'num' }, o >= 10 ? '10+' : b),
+      el('div', { className: 'track', title: `실제 ${pct(act)} / 내재 ${pct(imp)}` },
+        el('i', { className: 'act', style: `width:${Math.min(act, 1) * 100}%` }), el('i', { className: 'imp', style: `left:${Math.min(imp, 1) * 100}%` })),
+      el('span', {}, `${pct(act)} / ${pct(imp)} `, el('b', { className: d >= 0 ? 'pos' : 'neg' }, `${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}`), el('span', { className: 'mute' }, ` n=${n}`)));
+  }));
+}
+$('#statKey').onchange = e => { st.statKey = e.target.value; save(); stats(); };
+
+function tab(name) {
+  st.tab = name; save();
+  for (const b of document.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  $('#games').hidden = name !== 'games'; $('#stats').hidden = name !== 'stats';
+}
+for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => tab(b.dataset.tab);
+
+const slipText = (legs, i) => {
+  const t = comboTotals(legs, data.odds_stats);
+  return [`아수라발발타 조합 ${i + 1} (${legs.length}경기)`,
+    ...legs.map(({ row: r, option: o }) => `${when(r.startAt)} ${r.league} ${r.home} vs ${r.away} · ${lineTxt(r)} · ${o.label} ${o.odds.toFixed(2)}`),
+    `총배당 ${t.totalOdds.toFixed(2)} · 적중확률 ${pct(t.prob)}`].join('\n');
+};
+const kv = (k, b) => el('div', { className: 'kv' }, el('small', {}, k), b);
+function slip(c, i) {
+  const legs = c.legs.map(({ row, option }) => ({ row, option }));   // 카드별 편집 상태(메모리만)
+  const count = el('span'), odds = el('b'), prob = el('b'), list = el('ol');
+  const foot = el('footer', {}, kv('총배당', odds), kv('적중확률', prob));
+  const empty = el('p', { className: 'empty', tabIndex: -1 }, '남은 경기가 없습니다. [조합 추천]을 다시 누르세요.');
+  const copy = el('button', { type: 'button', className: 'copy', textContent: '복사' });
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(slipText(legs, i)); copy.textContent = '복사됨'; }
+    catch { copy.textContent = '복사 실패'; }
+    setTimeout(() => { copy.textContent = '복사'; }, 1500);
+  };
+  const sync = () => {
+    count.textContent = `프로토 승부식 · ${legs.length}경기`;
+    if (!legs.length) { list.replaceWith(empty); foot.remove(); copy.disabled = true; return; }
+    const t = comboTotals(legs, data.odds_stats);
+    odds.textContent = t.totalOdds.toFixed(2); prob.textContent = pct(t.prob);
+  };
+  const leg = l => {
+    const r = l.row, x = h2hOf(r), pp = el('b', { className: 'pp' }, pct(estimateP(r, l.option, data.odds_stats)));
+    const picks = [];
+    const slots = ['W', 'D', 'L'].map(k => {   // W|D|L 고정 칸, 없는 선택지는 흐린 빈 칸(버튼 아님)
+      const o = r.options.find(x => x.k === k);
+      if (!o) return el('span', { className: 'ph', 'aria-hidden': 'true' });
+      const b = el('button', {
+        type: 'button', className: 'ov', 'aria-pressed': String(o.k === l.option.k),
+        onclick() {
+          l.option = o;
+          for (const x of picks) x.setAttribute('aria-pressed', String(x === b));
+          pp.textContent = pct(estimateP(r, o, data.odds_stats)); sync();
+        },
+      }, el('span', { className: ouCls(o.label) }, o.label), ` ${o.odds.toFixed(2)}`);
+      picks.push(b);
+      return b;
+    });
+    const li = el('li', {},
+      el('div', { className: 'when' }, el('div', {}, `${when(r.startAt)} · ${r.league}`), el('span', { className: `bt ${btFam(r.betType)}` }, typeEls(r))),
+      el('button', { type: 'button', className: 'rm', textContent: '×', 'aria-label': '이 경기 빼기', onclick() {
+        const next = (li.nextElementSibling || li.previousElementSibling)?.querySelector('.rm');
+        legs.splice(legs.indexOf(l), 1); li.remove(); sync(); ctl(); (next || empty).focus();
+      } }),
+      el('div', { className: 'teams' }, el('span', {}, `${r.home} vs ${r.away}`), el('span', { className: 'hh' }, x ? `상대전적 ${h2hRec(x)}` : '상대전적 없음')),
+      el('div', { className: 'marks', role: 'group', 'aria-label': `${r.home} vs ${r.away} 픽` }, slots),
+      el('div', { className: 'lv' }, voteBar(r)),
+      pp);
+    return li;
+  };
+  list.append(...legs.map(leg));
+  sync();
+  return el('article', { className: 'slip' }, el('header', {}, el('b', {}, `조합 ${i + 1}`), count, copy), list, foot);
+}
+
+// 초기화: 마지막 조합 추천 결과(깊은 복사)로 카드를 다시 그림. slip()은 orig를 바꾸지 않음
+let orig = [];
+const ctl = () => { $('#ctl').hidden = !orig.length; $('.cols').hidden = !$('#slips .slip li'); };
+function renderSlips() { $('#slips').replaceChildren(...orig.map(slip)); ctl(); }
+$('#reset').onclick = renderSlips;
+
+const fields = ['legs', 'total', 'tol', 'min', 'max'];
+$('#legs').replaceChildren(...Array.from({ length: 9 }, (_, i) => el('option', { value: i + 2 }, `${i + 2}경기`)));
+$('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  for (const f of fields) st[f] = $('#' + f).value;
+  save();
+  const go = $('#go'); go.disabled = true; go.textContent = '계산 중…';
+  setTimeout(() => {
+    const num = v => (v === '' || v == null || !(+v > 0) ? null : +v);
+    const total = num(st.total), min = num(st.min), max = num(st.max);
+    let res;
+    try {
+      res = recommend(data, {
+        sports: st.sports, betTypes: st.betType ? [st.betType] : null, legs: +st.legs,
+        target: total ? { total, tolPct: num(st.tol) ?? 10 } : null,
+        perLeg: min || max ? { min: min ?? 1, max: max ?? Infinity } : null,
+        excludeStarted: true, now: Date.now(), top: 5,
+      });
+    } catch (err) { res = { combos: [], reason: `계산 오류: ${err.message}` }; }
+    orig = structuredClone(res.combos);
+    if (orig.length) renderSlips();
+    else { $('#slips').replaceChildren(el('p', { className: 'empty' }, res.reason)); ctl(); }
+    go.disabled = false; go.textContent = '조합 추천';
+  }, 20);
+});
+
+load().then(([d, fixture]) => {
+  data = d; data.open ||= [];
+  for (const r of data.open) sportName[r.sport] ||= r.sportName || r.sport;
+  for (const f of fields) $('#' + f).value = st[f];
+  header(fixture); filters(); table(); stats(); tab(st.tab === 'stats' ? 'stats' : 'games');
+}).catch(err => {
+  $('#meta').replaceChildren(el('span', { className: 'warn' }, `데이터를 불러오지 못했습니다: ${err.message}`));
+  $('#slips').replaceChildren(el('p', { className: 'empty' }, '데이터가 없어 추천할 수 없습니다. 잠시 후 새로고침하세요.'));
+});
+}
+</script>
+</body>
+</html>
