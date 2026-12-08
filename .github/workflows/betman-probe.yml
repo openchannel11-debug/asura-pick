@@ -1,0 +1,16 @@
+# GitHub(해외) 러너에서 betman API 접속 가능한지 시험 (수동 실행)
+name: betman-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -s https://ipinfo.io/country || true
+      - run: |
+          curl -sS -m 30 -o out.txt -w "HTTP %{http_code} %{time_total}s\n" \
+            -X POST https://www.betman.co.kr/buyPsblGame/gameInfoInq.do \
+            -H 'Content-Type: application/json; charset=UTF-8' \
+            -H 'X-Requested-With: XMLHttpRequest' \
+            -H 'User-Agent: Mozilla/5.0' \
+            -d '{"gmId":"G101","gmTs":260145,"gameYear":"","_sbmInfo":{"_sbmInfo":{"debugMode":"false"}}}' || true
+          head -c 300 out.txt || true
