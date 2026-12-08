@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bucket, estimateP, recommend, comboTotals, K } from './recommend.js';
+import { bucket, estimateP, recommend, comboTotals, hitRate, voteShare, K } from './recommend.js';
 
 // 버킷 경계
 assert.equal(bucket(2.99), '2.9');
@@ -110,6 +110,30 @@ const keysOf = c => c.legs.map(l => l.row.groupKey);
   // recommend() 결과와 일치
   const c = recommend(data, base).combos[0], ct = comboTotals(c.legs, data.odds_stats);
   assert.ok(Math.abs(ct.totalOdds - c.totalOdds) < 1e-9 && Math.abs(ct.prob - c.prob) < 1e-9);
+}
+
+// minHit: 적중률 미달·표본 20 미만 구간은 후보에서 빠짐
+{
+  const stats = { 'BK|일반 승패': { '1.5': [100, 70], '1.3': [100, 80], '2.1': [100, 50], '1.6': [19, 19] }, 'SC|일반 승패': { '1.7': [50, 40] } };
+  assert.equal(hitRate(data.open[0], data.open[0].options[0], stats).rate, 0.7);
+  assert.equal(hitRate(data.open[0], { k: 'W', odds: 1.65 }, stats), null);   // n=19
+  const res = recommend({ ...data, odds_stats: stats }, { legs: 3, now: NOW, minHit: 0.6 });
+  const ids = new Set(res.combos.flatMap(c => c.legs.map(l => `${l.row.id}:${l.option.k}`)));
+  assert.ok(res.combos.length && [...ids].every(i => ['a:W', 'b:W', 'd:W'].includes(i)), [...ids].join());
+  assert.equal(recommend({ ...data, odds_stats: stats }, { legs: 3, now: NOW, minHit: 0.75 }).combos.length, 0);
+}
+
+// 구매현황 필터: [min,max] 밖·구매현황 없는 경기 제외, 같은 % 끼리는 배당적중확률 높은 쪽
+{
+  const v = (W, L) => ({ vote: { W, D: 0, L } });
+  const d = { open: [row('a', 'BK', 'g1', [1.5, 2.4], v(70, 30)), row('b', 'BK', 'g2', [1.3, 3.2], v(50, 50)),
+    row('c', 'BK', 'g3', [2.1, 1.65], v(20, 80)), row('n', 'BK', 'g4', [1.7, 2.0])], odds_stats: {} };
+  assert.equal(voteShare(d.open[0], d.open[0].options[0]), 70);
+  assert.equal(voteShare(d.open[3], d.open[3].options[0]), null);
+  const ids = o => new Set(recommend(d, { legs: 2, now: NOW, top: 50, ...o }).combos.flatMap(c => c.legs.map(l => `${l.row.id}:${l.option.k}`)));
+  // 40~100%: a:W(70), b 는 50/50 동률 → p 높은 W(1.3)만, c:L(80). n 은 구매현황 없음
+  assert.deepEqual([...ids({ vote: { min: 40, max: 100 } })].sort(), ['a:W', 'b:W', 'c:L']);
+  assert.ok(ids({ vote: null }).has('n:W') && ids({ vote: null }).has('b:L'));
 }
 
 console.log('recommend.test.mjs: all passed');

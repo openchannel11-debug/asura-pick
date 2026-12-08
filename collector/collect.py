@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 OUT = os.path.join(ROOT, "site", "data.json")
+PAST = os.path.join(ROOT, "site", "past")  # 지난 회차 복기용 <gmTs>.json
+N_PAST = 10
 FIX = os.path.join(ROOT, "collector", "fixtures")
 KST = timezone(timedelta(hours=9))
 URL = "https://www.betman.co.kr/buyPsblGame/gameInfoInq.do"
@@ -115,29 +117,55 @@ def norm(name):
     return (name or "").replace(" ", "")  # 2025 응답은 팀명에 공백이 없다
 
 
+def votes(resp):  # matchSeq -> 구매현황
+    return {v["GM_SEQ"]: {"W": v["W_BET_CNT"], "D": v["D_BET_CNT"], "L": v["L_BET_CNT"]}
+            for v in resp.get("voteStatus") or []}
+
+
+def group_key(r):
+    return f"{r['itemCode']}|{r['gameDate']}|{r['homeId']}|{r['awayId']}"
+
+
+def match(ts, r, vote):  # data.json open 항목 (past 파일도 같은 모양)
+    bt, bn = bet_type(r)
+    return {
+        "id": f"{ts}-{r['matchSeq']}", "gmTs": ts, "matchSeq": r["matchSeq"], "groupKey": group_key(r),
+        "sport": r["itemCode"], "sportName": r["itemName"], "league": r["leagueName"] or r["leagueShortName"],
+        "home": r["homeName"], "away": r["awayName"], "startAt": r["gameDate"], "endAt": r["endDate"],
+        "status": "selling" if r["protoStatus"] == "2" else "before" if r["protoStatus"] in OPEN else "closed",
+        "betType": bt, "betName": bn, "line": r["winHandi"] or None,
+        "options": options(r), "vote": vote.get(r["matchSeq"])}
+
+
+def past_ts(rounds, n=N_PAST):  # 결과가 나온 최근 n 회차(발매중/발매전 행 없음), 최신 먼저
+    def done(resp):
+        rs = rows(resp)
+        return rs and all(r["protoStatus"] not in OPEN for r in rs) and any(r["gameResult"] in RES for r in rs)
+    return sorted((ts for ts in rounds if done(rounds[ts])), reverse=True)[:n]
+
+
+def past_matches(ts, resp):  # site/past/<gmTs>.json: open 모양 + result(W/D/L/None) + score
+    vote = votes(resp)
+    return [{**match(ts, r, vote), "result": RES.get(r["gameResult"]), "score": r["mchScore"] or None}
+            for r in rows(resp) if TBD not in (r["homeName"], r["awayName"])]
+
+
 def build(rounds, now=None):
     now = now or datetime.now(KST)
     open_, open_rounds = [], []
     results = {}  # (groupKey, 유형, 상품명, 기준점) -> 행. 260046/260047 처럼 같은 경기가 두 회차에 실리면 뒤 회차 것만
     for ts in sorted(rounds):
         resp = rounds[ts]
-        vote = {v["GM_SEQ"]: {"W": v["W_BET_CNT"], "D": v["D_BET_CNT"], "L": v["L_BET_CNT"]}
-                for v in resp.get("voteStatus") or []}
+        vote = votes(resp)
         has_open = False
         for r in rows(resp):
             if TBD in (r["homeName"], r["awayName"]):
                 continue
-            gk = f"{r['itemCode']}|{r['gameDate']}|{r['homeId']}|{r['awayId']}"
+            gk = group_key(r)
             bt, bn = bet_type(r)
             if r["protoStatus"] in OPEN:
                 has_open = True
-                open_.append({
-                    "id": f"{ts}-{r['matchSeq']}", "gmTs": ts, "matchSeq": r["matchSeq"], "groupKey": gk,
-                    "sport": r["itemCode"], "sportName": r["itemName"], "league": r["leagueName"] or r["leagueShortName"],
-                    "home": r["homeName"], "away": r["awayName"], "startAt": r["gameDate"], "endAt": r["endDate"],
-                    "status": "selling" if r["protoStatus"] == "2" else "before",
-                    "betType": bt, "betName": bn, "line": r["winHandi"] or None,
-                    "options": options(r), "vote": vote.get(r["matchSeq"])})
+                open_.append(match(ts, r, vote))
             elif r["gameResult"] in RES:
                 results[(gk, bt, bn, r["winHandi"])] = (ts, gk, r, bt, bn)
         if has_open:
@@ -183,6 +211,7 @@ def build(rounds, now=None):
                     "rounds": len(rts), "matches": len({v[1] for v in results.values()})},
         "open_rounds": open_rounds,
         "open": open_,
+        "past_rounds": [{"gmTs": ts, "year": 2000 + ts // 10000, "round": ts % 10000} for ts in past_ts(rounds)],
         "odds_stats": {k: dict(sorted(v.items(), key=lambda x: float(x[0]))) for k, v in sorted(stats.items())},
         "h2h": h2h,
     }
@@ -230,6 +259,11 @@ def selfcheck():
     d = build({260145: sub(r145, lambda r: r["matchSeq"] == 7944, homeName=TBD)})
     assert d["open"] == [] and d["open_rounds"] == []
     d = build({260100: r100, 260145: r145})
+    # 지난 회차: 결과 나온 260100 만, open 과 같은 모양 + result/score
+    assert d["past_rounds"] == [{"gmTs": 260100, "year": 2026, "round": 100}], d["past_rounds"]
+    ps = past_matches(260100, r100)
+    assert ps and all(set(p) == set(d["open"][0]) | {"result", "score"} for p in ps)
+    assert {p["result"] for p in ps} <= {"W", "D", "L", None} and any(p["result"] for p in ps)
     print("selfcheck OK:", f"open={len(d['open'])}", f"history={d['history']}",
           f"odds_stats keys={len(d['odds_stats'])}", f"h2h={len(d['h2h'])}")
 
@@ -246,12 +280,20 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    os.makedirs(PAST, exist_ok=True)
+    keep = {f"{p['gmTs']}.json" for p in data["past_rounds"]}
+    for name in keep:
+        with open(os.path.join(PAST, name), "w", encoding="utf-8") as f:
+            json.dump(past_matches(int(name[:-5]), rounds[int(name[:-5])]), f, ensure_ascii=False, separators=(",", ":"))
+    for name in set(os.listdir(PAST)) - keep:
+        if name.endswith(".json"):
+            os.remove(os.path.join(PAST, name))
     print(f"rounds: fetched {fetched} requests, cached {cached}, " +
           ", ".join(f"{y}: {a}..{b}" for y, (a, b) in ranges.items()))
     print(f"history: {data['history']}")
     print(f"open: {len(data['open'])} rows in {[r['gmTs'] for r in data['open_rounds']]}, "
           f"h2h pairs: {len(data['h2h'])}, odds_stats keys: {len(data['odds_stats'])}")
-    print(f"wrote {OUT} ({os.path.getsize(OUT) / 1024:.0f} KB)")
+    print(f"wrote {OUT} ({os.path.getsize(OUT) / 1024:.0f} KB), past: {sorted(keep)}")
 
 
 if __name__ == "__main__":

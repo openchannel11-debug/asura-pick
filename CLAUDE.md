@@ -12,7 +12,7 @@
   - 진행 중 승부식 게임의 구매현황 표기
 - 사이트 기능
   - 종목별로 진행 중인 승부식 게임 필터링
-  - 사용자가 배당(조합 총배당 목표 ± 허용폭, 경기별 배당 범위 둘 다)과 포함 경기 수를 정하면 픽 조합 추천
+  - 사용자가 조합 총배당 목표 ± 허용폭, 배당별 적중확률 최소(%)(odds_stats 배당구간 적중률, 표본 20 미만 구간은 통계 없음으로 제외)와 포함 경기 수를 정하면 픽 조합 추천
 - 하단 고지: "참고용, 적중 보장 없음"
 
 ## 구조
@@ -22,6 +22,7 @@ data/raw/              수집 원본 캐시 (게시 안 함)
 site/index.html        아티팩트 페이지
 site/recommend.js      추천 로직 (빔 서치)
 site/data.json         페이지가 읽는 데이터
+site/past/<gmTs>.json  지난 회차 복기용 경기 목록 (최근 10회차, collect.py 가 갱신·정리)
 update.bat             수동 갱신 (수집 → 커밋 → push)
 .github/workflows/pages.yml  site/ → GitHub Pages 배포
 ```
@@ -45,10 +46,13 @@ update.bat             수동 갱신 (수집 → 커밋 → push)
     "options":[{"k":"W","label":"승","odds":1.09},{"k":"L","label":"패","odds":4.31}],  // odds>1 인 선택지만
     "vote":{"W":1605,"D":976,"L":1308}               // 구매현황, 없으면 null
   }],
+  "past_rounds": [{"gmTs":260144,"year":2026,"round":144}],   // 결과 나온 최근 10회차(발매중/발매전 행 없음), 최신 먼저
   "odds_stats": {"BK|일반 승패": {"1.0":[120,104], "1.1":[98,80]}},   // "sport|betType" → 배당구간 → [표본수, 적중수]
   "h2h": {"BK|팀A|팀B": {"W":3,"D":0,"L":2, "games":[[1787526600000,"홈","원정","2:4"]]}}
 }
 ```
+- site/past/<gmTs>.json: past_rounds 각 회차의 경기 배열. open 항목과 같은 모양(같은 빌더 `match()`, 마감 전 배당) + `"result":"W"|"D"|"L"|null`(gameResult 0/1/2, '4'·미발표는 null) + `"score"`(mchScore 또는 null). status 는 마감 행이면 `"closed"`. 목록에 없는 past 파일은 수집 때 삭제.
+  페이지의 회차 선택(조합 조건 폼 맨 위)에서 고르면 이 파일로 필터·경기표·추천을 하고(발매상태·시작시간 무시), 카드와 경기표에 적중 여부를 표시.
 - 배당구간: odds<3 → 0.1 단위 내림, 3≤odds<10 → 0.5 단위 내림, 10 이상 → "10.0". 키는 소수 첫째 자리 문자열.
 - odds_stats: 결과발표(gameResult 0/1/2) 행의 모든 선택지(odds>1)를 표본으로, 실제 결과 열이면 적중. '4'(특례)는 제외.
 - h2h: 키의 팀A<팀B(문자열 정렬), W/D/L은 팀A 기준. 실제 스코어가 있는 기본 유형(승무패 우선, 없으면 일반 승패)에서 경기당 1번만 셈. games는 최근 10경기. open에 나오는 팀 쌍만 포함.
@@ -72,6 +76,8 @@ update.bat             수동 갱신 (수집 → 커밋 → push)
 ## 갱신 절차
 1. 프로젝트 폴더의 `update.bat` 더블클릭 (Claude·토큰 불필요)
    - `collector/collect.py` 실행 → `site/data.json` 변경 시 커밋·push → 1~2분 뒤 Pages 반영
+   - 시작 시 `git pull --rebase --autostash`(여러 PC에서 갱신 대비), `site/data.json`+`site/past/` 커밋. `update.bat auto`는 끝에서 pause 안 함(작업 스케줄러용).
+   - GitHub Actions(미국 러너)에서는 betman이 연결을 끊음(2026-12-09 확인, Connection reset) → 서버 수집 불가.
    - 변경 없으면 "변경된 데이터 없음" 출력. 수집/push 실패 시 한글 오류 후 멈춤.
 2. 예약 실행(작업 스케줄러)은 쓰지 않음. 수동 갱신만.
 - 이 저장소의 커밋 작성자는 repo 로컬 설정(`.git/config`의 user.name/email, GitHub noreply 주소)을 씀.

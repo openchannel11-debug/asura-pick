@@ -18,6 +18,19 @@ export function estimateP(row, option, stats) {
   return (hit + K * q) / (n + K);
 }
 
+// 배당구간 실제 적중률 {rate, n}. 표본 MIN_N 미만이면 null (통계 없음 취급)
+export const MIN_N = 20;
+export function hitRate(row, option, stats) {
+  const [n, hit] = stats?.[`${row.sport}|${row.betType}`]?.[bucket(option.odds)] || [0, 0];
+  return n >= MIN_N ? { rate: hit / n, n } : null;
+}
+
+// 구매현황 %: 이 선택지 구매 수 / 경기 전체(W+D+L) 구매 수 × 100. 구매현황 없으면 null
+export function voteShare(row, option) {
+  const v = row.vote, sum = v ? (v.W || 0) + (v.D || 0) + (v.L || 0) : 0;
+  return sum ? (v[option.k] || 0) / sum * 100 : null;
+}
+
 // 카드 합계: legs=[{row, option}] → 총배당(배당 곱), 적중확률(p 곱). 빈 배열은 {1, 1}
 export function comboTotals(legs, stats) {
   let totalOdds = 1, prob = 1;
@@ -29,7 +42,7 @@ const fail = (reason, candidates = 0) => ({ combos: [], reason, candidates });
 
 export function recommend(data, opts = {}) {
   const { sports = null, betTypes = null, legs = 3, target = null, perLeg = null,
-    excludeStarted = true, now = Date.now(), top = 5 } = opts;
+    excludeStarted = true, now = Date.now(), top = 5, minHit = null, vote = null } = opts;   // vote: {min, max} (%), 구매현황 없는 경기는 제외
   if (!(legs >= 2 && legs <= 10)) return fail('경기 수는 2~10 사이여야 합니다');
   const lo = perLeg?.min ?? 1, hi = perLeg?.max ?? Infinity;
 
@@ -41,7 +54,14 @@ export function recommend(data, opts = {}) {
     if (excludeStarted && !(row.endAt > now)) continue;
     for (const option of row.options) {
       if (option.odds < lo || option.odds > hi) continue;
+      if (minHit && !(hitRate(row, option, data.odds_stats)?.rate >= minHit)) continue;   // 0~1, 통계 없으면 제외
       const p = estimateP(row, option, data.odds_stats);
+      if (vote) {
+        const s = voteShare(row, option);
+        if (s == null || s < (vote.min ?? 0) || s > (vote.max ?? 100)) continue;
+        // 같은 경기에서 구매현황 %(정수 반올림)가 같은 선택지끼리는 배당적중확률 높은 쪽만 남김
+        if (row.options.some(o => o !== option && Math.round(voteShare(row, o)) === Math.round(s) && estimateP(row, o, data.odds_stats) > p)) continue;
+      }
       cands.push({ id: `${row.id}:${option.k}`, row, option, p, lp: Math.log(p), lo: Math.log(option.odds) });
     }
   }

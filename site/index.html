@@ -78,7 +78,12 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}
 .slips{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-content:start}
 /* 1열/2열 토글: 1000px 미만은 어차피 1열이라 숨김. 1열 넓은 카드에선 버튼·막대를 같은 폭으로 제한 */
 .res{display:grid;gap:8px;align-content:start}
-.ctl{display:flex;gap:8px;justify-self:end}.ctl[hidden]{display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-self:stretch;justify-content:flex-end}.ctl[hidden]{display:none}
+/* 카드 안 경기 정렬: 작은 분절 버튼, 줄 왼쪽 끝 */
+.sorts{display:flex;margin-right:auto}
+.sorts button{min-height:40px;padding:0 10px;font-size:14px;border-radius:0}.sorts button+button{border-left:0}
+.sorts button:first-child{border-radius:10px 0 0 10px}.sorts button:last-child{border-radius:0 10px 10px 0}
+.mini{min-height:36px;padding:0 10px;font-size:13px;border-width:1px}
 .cols{display:none}
 .cols button{min-width:64px;border-radius:10px 0 0 10px}.cols button+button{border-radius:0 10px 10px 0;border-left:0}
 @media(min-width:1000px){.cols:not([hidden]){display:flex}.slips:not(.one){grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -110,8 +115,14 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}
 .ov{min-width:0;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ph{min-height:44px;border:2px solid rgba(46,242,255,.3);border-radius:10px;background:var(--panel);opacity:.4}
 .ov[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#1a0630;box-shadow:0 0 10px var(--pink)}
-.rm{min-width:44px;padding:0;border-color:rgba(46,242,255,.55);background:transparent;color:var(--mute);font-size:22px;line-height:1}
-.pp{font-size:30px;color:var(--cyanl);font-variant-numeric:tabular-nums}
+.rm{min-width:32px;min-height:32px;padding:0;border-width:1px;border-color:rgba(46,242,255,.55);background:transparent;color:var(--mute);font-size:16px;line-height:1}
+.pp{display:grid;justify-items:end;font-size:30px;color:var(--cyanl);font-variant-numeric:tabular-nums;line-height:1.1}
+.pp small{font-size:11px;font-weight:400;color:var(--mute2)}
+/* 종목 줄 오른쪽 외부 링크: 작은 네온 테두리 버튼, 좁으면 다음 줄로 */
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.links a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--cyan);border-radius:10px;color:var(--cyanl);
+  font-size:14px;font-weight:700;text-decoration:none;box-shadow:0 0 8px rgba(46,242,255,.45)}
+.links a:hover{background:rgba(46,242,255,.12)}
 /* 카드 구매현황: 칸 안에 "라벨 %", 좁으면 숫자만(컨테이너 쿼리), 8% 미만은 글자 없음(aria-label·title에 전체) */
 .vbar.big{height:24px;margin:0}
 .vbar.big i{container-type:inline-size;display:flex;gap:4px;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;
@@ -124,6 +135,9 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}
 .kv b{font-size:22px;font-variant-numeric:tabular-nums}
 .kv:first-child b{color:var(--cyanl)}.kv:nth-child(2) b{color:var(--pinkl)}
 .pos{color:var(--green)}.neg{color:var(--neg)}
+/* 지난 회차 복기: 적중 초록, 미적중 핑크 (글자로도 표기) */
+.rz{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:0 5px}
+.rz.hit,.kv b.hit{color:var(--green)}.rz.miss,.kv b.miss{color:var(--neg)}
 .tabs{display:flex;margin-top:22px;border-bottom:2px solid var(--cyan)}
 .tabs button{border:0;border-radius:10px 10px 0 0;background:transparent;color:var(--mute)}
 .tabs [aria-selected=true]{background:var(--cyan);color:#07041f}
@@ -156,22 +170,29 @@ td.num{white-space:nowrap}
 <div class="fx" aria-hidden="true"><i></i></div>
 <div class="ball" aria-hidden="true"><i></i></div>
 <div class="wrap">
-  <header class="mast"><h1 data-text="아수라발발타">아수라<em>발발타</em></h1><div class="meta" id="meta">불러오는 중…</div></header>
+  <header class="mast"><h1 data-text="아수라발발타">아수라<em>발발타</em></h1><div class="meta" id="meta">불러오는 중…</div>
+    <div class="meta"><button type="button" class="mini" id="reload">데이터 새로고침</button><span id="rmsg" role="status"></span></div></header>
   <div class="bar" id="filters" aria-label="필터"><div class="bar" id="chips" style="padding:0"></div>
-    <select id="betType" aria-label="유형 필터"></select></div>
+    <select id="betType" aria-label="유형 필터"></select>
+    <nav class="links" aria-label="외부 링크"><a id="betman" target="_blank" rel="noopener" href="https://www.betman.co.kr/main/mainPage/gamebuy/buyableGameList.do">베트맨</a>
+      <a target="_blank" rel="noopener" href="https://livescore.co.kr/#/sports/score_board/soccer_score.php">LIVE 스코어</a></nav></div>
   <div class="work">
     <form id="form">
       <h2>조합 조건</h2>
+      <label>회차<select id="round"><option value="">진행 중 회차</option></select></label>
       <label>포함 경기 수<select id="legs"></select></label>
       <div class="two"><label>총배당 목표<input id="total" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 10"></label>
         <label>허용폭 %<input id="tol" type="number" inputmode="decimal" step="1" min="1" max="100" placeholder="10"></label></div>
-      <div class="two"><label>경기별 최소<input id="min" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 1.3"></label>
-        <label>경기별 최대<input id="max" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 2.5"></label></div>
-      <p class="hint">빈칸은 제한 없음. 발매중이고 마감 전인 경기만, 같은 경기는 한 조합에 하나만 넣습니다.</p>
+      <label>배당별 적중확률 최소 (%)<input id="minHit" type="number" inputmode="decimal" step="1" min="0" max="100" placeholder="예: 60"></label>
+      <div class="two"><label>구매현황 최소 (%)<input id="voteMin" type="number" inputmode="decimal" step="1" min="0" max="100" placeholder="예: 20"></label>
+        <label>구매현황 최대 (%)<input id="voteMax" type="number" inputmode="decimal" step="1" min="0" max="100" placeholder="예: 60"></label></div>
+      <p class="hint" id="hint">빈칸은 제한 없음. 발매중이고 마감 전인 경기만, 같은 경기는 한 조합에 하나만 넣습니다. 적중확률은 그 배당구간의 과거 적중률이며 표본 20 미만이면 통계 없음으로 보고 뺍니다. 구매현황 범위를 넣으면 구매현황 없는 경기는 빼고, 같은 %면 배당적중확률 높은 쪽을 씁니다.</p>
       <button class="go" id="go">조합 추천</button>
     </form>
     <div class="res">
-      <div class="ctl" id="ctl" hidden><button type="button" id="reset">초기화</button>
+      <div class="ctl" id="ctl" hidden>
+        <div class="sorts" role="group" aria-label="카드 안 경기 정렬"><button type="button" class="chip" data-sort="time">경기시간</button><button type="button" class="chip" data-sort="sport">종목</button><button type="button" class="chip" data-sort="hit">배당적중확률</button></div>
+        <button type="button" id="reset">초기화</button>
         <div class="cols" role="group" aria-label="조합 카드 배치"><button type="button" class="chip" data-cols="1">1열</button><button type="button" class="chip" data-cols="2">2열</button></div></div>
       <section class="slips" id="slips" aria-live="polite"><p class="empty">조건을 정하고 [조합 추천]을 누르세요.</p></section>
     </div>
@@ -195,7 +216,7 @@ td.num{white-space:nowrap}
   <p class="foot">참고용 정보이며 적중을 보장하지 않습니다.</p>
 </div>
 <script type="module">
-import { recommend, estimateP, comboTotals } from './recommend.js';
+import { recommend, estimateP, comboTotals, hitRate } from './recommend.js';
 {
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -205,7 +226,7 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 const KEY = 'sinpick.v1';
-const st = { sports: [], betType: '', legs: 3, total: '', tol: '10', min: '', max: '', tab: 'games', statKey: '', cols: 2 };
+const st = { sports: [], betType: '', legs: 3, total: '', tol: '10', minHit: '', voteMin: '', voteMax: '', sort: 'time', tab: 'games', statKey: '', cols: 2 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 // 카드 열 수: 클래스만 바꿈(재렌더 없음 → 픽 편집·삭제 유지)
@@ -216,6 +237,18 @@ function setCols(n) {
 }
 for (const b of document.querySelectorAll('[data-cols]')) b.onclick = () => { setCols(+b.dataset.cols); save(); };
 setCols(st.cols);
+// 카드 안 경기 정렬: 카드마다 legs 배열과 li 순서만 바꿈(재렌더 없음 → 픽 편집·삭제 유지)
+const sorters = {
+  time: (a, b) => a.row.startAt - b.row.startAt,
+  sport: (a, b) => (a.row.sportName || a.row.sport).localeCompare(b.row.sportName || b.row.sport, 'ko') || a.row.startAt - b.row.startAt,
+  hit: (a, b) => estimateP(b.row, b.option, data.odds_stats) - estimateP(a.row, a.option, data.odds_stats),
+};
+function setSort(k) {
+  st.sort = sorters[k] ? k : 'time';
+  for (const b of document.querySelectorAll('[data-sort]')) b.setAttribute('aria-pressed', String(b.dataset.sort === st.sort));
+  for (const s of document.querySelectorAll('#slips .slip')) s.sortLegs?.();
+}
+for (const b of document.querySelectorAll('[data-sort]')) b.onclick = () => { setSort(b.dataset.sort); save(); };
 
 const tf = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const df = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit' });
@@ -234,10 +267,12 @@ function typeEls(r) {
   return out;
 }
 let data, sportName = {}, shown = 50;
+let past = null;   // 지난 회차 복기 중이면 past/<gmTs>.json 경기 목록, 아니면 null(= data.open)
+const pastCache = {}, src = () => past || data.open;
 
 async function load() {
   for (const f of ['data.json', 'fixture-data.json']) {
-    try { const r = await fetch(f); if (r.ok) return [await r.json(), f !== 'data.json']; } catch {}
+    try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) return [await r.json(), f !== 'data.json']; } catch {}
   }
   throw new Error('data.json을 불러오지 못했습니다');
 }
@@ -257,15 +292,18 @@ function filters() {
     type: 'button', className: 'chip', textContent: n, 'aria-pressed': String(st.sports.includes(k)),
     onclick() { st.sports = st.sports.includes(k) ? st.sports.filter(s => s !== k) : [...st.sports, k]; changed(); },
   })));
-  const types = [...new Set(data.open.map(r => r.betType))].sort();
+  const types = [...new Set(src().map(r => r.betType))].sort();
   if (!types.includes(st.betType)) st.betType = '';
   $('#betType').replaceChildren(el('option', { value: '' }, '유형 전체'), ...types.map(t => el('option', { value: t }, t)));
   $('#betType').value = st.betType;
+  const ts = $('#round').value || data.open_rounds?.[0]?.gmTs;   // 고른 지난 회차, 없으면 진행 중 회차
+  $('#betman').href = ts ? `https://www.betman.co.kr/main/mainPage/gamebuy/gameSlip.do?gmId=G101&gmTs=${ts}`
+    : 'https://www.betman.co.kr/main/mainPage/gamebuy/buyableGameList.do';
 }
 function changed() { save(); shown = 50; filters(); table(); stats(); }
 $('#betType').onchange = e => { st.betType = e.target.value; changed(); };
 
-const rows = () => data.open
+const rows = () => src()
   .filter(r => (!st.sports.length || st.sports.includes(r.sport)) && (!st.betType || r.betType === st.betType))
   .sort((a, b) => a.startAt - b.startAt || a.matchSeq - b.matchSeq);
 
@@ -312,9 +350,11 @@ function table() {
   $('#tbody').replaceChildren(...rs.slice(0, shown).map(r => el('tr', {},
     el('td', { className: 'num' }, when(r.startAt)),
     el('td', {}, r.league),
-    el('td', {}, el('b', {}, r.home), ' vs ', r.away, r.status === 'before' && el('span', { className: 'tag' }, '발매전'), h2hEl(r)),
+    el('td', {}, el('b', {}, r.home), ' vs ', r.away, r.status === 'before' && el('span', { className: 'tag' }, '발매전'),
+      r.score && el('span', { className: 'tag' }, r.score), h2hEl(r)),
     el('td', {}, typeEls(r)),
-    el('td', { className: 'odds' }, r.options.map(o => el('span', {}, el('small', {}, o.label), ' ', o.odds.toFixed(2)))),
+    el('td', { className: 'odds' }, r.options.map(o => el('span', {}, el('small', {}, o.label), ' ', o.odds.toFixed(2),
+      r.result === o.k && [' ', el('span', { className: 'rz hit' }, '적중')]))),
     el('td', {}, voteEl(r)))));
   $('#count').textContent = `${rs.length}개 항목`;
   $('#more').hidden = rs.length <= shown;
@@ -361,7 +401,7 @@ const kv = (k, b) => el('div', { className: 'kv' }, el('small', {}, k), b);
 function slip(c, i) {
   const legs = c.legs.map(({ row, option }) => ({ row, option }));   // 카드별 편집 상태(메모리만)
   const count = el('span'), odds = el('b'), prob = el('b'), list = el('ol');
-  const foot = el('footer', {}, kv('총배당', odds), kv('적중확률', prob));
+  const res = el('b'), foot = el('footer', {}, kv('총배당', odds), kv('적중확률', prob), past && kv('결과', res));
   const empty = el('p', { className: 'empty', tabIndex: -1 }, '남은 경기가 없습니다. [조합 추천]을 다시 누르세요.');
   const copy = el('button', { type: 'button', className: 'copy', textContent: '복사' });
   copy.onclick = async () => {
@@ -374,9 +414,19 @@ function slip(c, i) {
     if (!legs.length) { list.replaceWith(empty); foot.remove(); copy.disabled = true; return; }
     const t = comboTotals(legs, data.odds_stats);
     odds.textContent = t.totalOdds.toFixed(2); prob.textContent = pct(t.prob);
+    if (past) {   // 하나라도 틀리면 미적중, 결과 없는(특례·미발표) 경기는 판정에서 뺌
+      const miss = legs.some(l => l.row.result && l.row.result !== l.option.k), open = legs.some(l => !l.row.result);
+      res.textContent = miss ? '미적중' : open ? '판정 대기' : '적중';
+      res.className = miss ? 'miss' : open ? '' : 'hit';
+    }
   };
+  const mark = l => !past ? null : !l.row.result ? el('span', { className: 'rz' }, '결과 없음')
+    : l.row.result === l.option.k ? el('span', { className: 'rz hit' }, '적중') : el('span', { className: 'rz miss' }, '미적중');
   const leg = l => {
-    const r = l.row, x = h2hOf(r), pp = el('b', { className: 'pp' }, pct(estimateP(r, l.option, data.odds_stats)));
+    const r = l.row, x = h2hOf(r), pp = el('b', {}, pct(estimateP(r, l.option, data.odds_stats)));
+    let rz = mark(l);
+    const hrTxt = o => { const h = hitRate(r, o, data.odds_stats); return h ? `구간 적중률 ${pct(h.rate)} (n=${h.n})` : '구간 적중률 없음'; };
+    const hr = el('span', { className: 'hh' }, hrTxt(l.option));
     const picks = [];
     const slots = ['W', 'D', 'L'].map(k => {   // W|D|L 고정 칸, 없는 선택지는 흐린 빈 칸(버튼 아님)
       const o = r.options.find(x => x.k === k);
@@ -386,7 +436,9 @@ function slip(c, i) {
         onclick() {
           l.option = o;
           for (const x of picks) x.setAttribute('aria-pressed', String(x === b));
-          pp.textContent = pct(estimateP(r, o, data.odds_stats)); sync();
+          pp.textContent = pct(estimateP(r, o, data.odds_stats)); hr.textContent = hrTxt(o);
+          if (rz) { const n = mark(l); rz.replaceWith(n); rz = n; }
+          sync();
         },
       }, el('span', { className: ouCls(o.label) }, o.label), ` ${o.odds.toFixed(2)}`);
       picks.push(b);
@@ -398,15 +450,19 @@ function slip(c, i) {
         const next = (li.nextElementSibling || li.previousElementSibling)?.querySelector('.rm');
         legs.splice(legs.indexOf(l), 1); li.remove(); sync(); ctl(); (next || empty).focus();
       } }),
-      el('div', { className: 'teams' }, el('span', {}, `${r.home} vs ${r.away}`), el('span', { className: 'hh' }, x ? `상대전적 ${h2hRec(x)}` : '상대전적 없음')),
+      el('div', { className: 'teams' }, el('span', {}, `${r.home} vs ${r.away}`), r.score && el('span', { className: 'hh' }, `스코어 ${r.score}`),
+        el('span', { className: 'hh' }, x ? `상대전적 ${h2hRec(x)}` : '상대전적 없음'), hr, rz),
       el('div', { className: 'marks', role: 'group', 'aria-label': `${r.home} vs ${r.away} 픽` }, slots),
       el('div', { className: 'lv' }, voteBar(r)),
-      pp);
+      el('div', { className: 'pp' }, el('small', {}, '배당적중확률'), pp));
     return li;
   };
-  list.append(...legs.map(leg));
+  const lis = new Map(legs.map(l => [l, leg(l)]));
+  const art = el('article', { className: 'slip' }, el('header', {}, el('b', {}, `조합 ${i + 1}`), count, copy), list, foot);
+  art.sortLegs = () => { legs.sort(sorters[st.sort]); list.append(...legs.map(l => lis.get(l))); };
+  art.sortLegs();
   sync();
-  return el('article', { className: 'slip' }, el('header', {}, el('b', {}, `조합 ${i + 1}`), count, copy), list, foot);
+  return art;
 }
 
 // 초기화: 마지막 조합 추천 결과(깊은 복사)로 카드를 다시 그림. slip()은 orig를 바꾸지 않음
@@ -415,7 +471,7 @@ const ctl = () => { $('#ctl').hidden = !orig.length; $('.cols').hidden = !$('#sl
 function renderSlips() { $('#slips').replaceChildren(...orig.map(slip)); ctl(); }
 $('#reset').onclick = renderSlips;
 
-const fields = ['legs', 'total', 'tol', 'min', 'max'];
+const fields = ['legs', 'total', 'tol', 'minHit', 'voteMin', 'voteMax'];
 $('#legs').replaceChildren(...Array.from({ length: 9 }, (_, i) => el('option', { value: i + 2 }, `${i + 2}경기`)));
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
@@ -424,14 +480,17 @@ $('#form').addEventListener('submit', e => {
   const go = $('#go'); go.disabled = true; go.textContent = '계산 중…';
   setTimeout(() => {
     const num = v => (v === '' || v == null || !(+v > 0) ? null : +v);
-    const total = num(st.total), min = num(st.min), max = num(st.max);
+    const total = num(st.total), minHit = num(st.minHit), vmin = num(st.voteMin), vmax = num(st.voteMax);
     let res;
     try {
-      res = recommend(data, {
+      // 지난 회차: 모든 경기 선택 가능(발매상태·시작시간 무시)
+      const d = past ? { ...data, open: past.map(r => ({ ...r, status: 'selling' })) } : data;
+      res = recommend(d, {
         sports: st.sports, betTypes: st.betType ? [st.betType] : null, legs: +st.legs,
         target: total ? { total, tolPct: num(st.tol) ?? 10 } : null,
-        perLeg: min || max ? { min: min ?? 1, max: max ?? Infinity } : null,
-        excludeStarted: true, now: Date.now(), top: 5,
+        minHit: minHit ? minHit / 100 : null,
+        vote: vmin != null || vmax != null ? { min: vmin ?? 0, max: vmax ?? 100 } : null,
+        excludeStarted: !past, now: Date.now(), top: 5,
       });
     } catch (err) { res = { combos: [], reason: `계산 오류: ${err.message}` }; }
     orig = structuredClone(res.combos);
@@ -441,11 +500,47 @@ $('#form').addEventListener('submit', e => {
   }, 20);
 });
 
-load().then(([d, fixture]) => {
+const fetchPast = ts => fetch(`past/${ts}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+$('#round').onchange = async e => {
+  const ts = e.target.value;
+  try {
+    past = ts ? (pastCache[ts] ||= await fetchPast(ts)) : null;
+  } catch (err) { past = null; e.target.value = ''; $('#slips').replaceChildren(el('p', { className: 'empty' }, `${ts} 회차를 불러오지 못했습니다: ${err.message}`)); }
+  for (const r of src()) sportName[r.sport] ||= r.sportName || r.sport;
+  $('#hint').textContent = past ? '빈칸은 제한 없음. 지난 회차 복기: 발매상태·시작시간과 관계없이 모든 경기를 넣고, 카드에 적중 여부를 표시합니다. 적중확률은 그 배당구간의 과거 적중률이며 표본 20 미만이면 통계 없음으로 보고 뺍니다. 구매현황 범위를 넣으면 구매현황 없는 경기는 빼고, 같은 %면 배당적중확률 높은 쪽을 씁니다.'
+    : '빈칸은 제한 없음. 발매중이고 마감 전인 경기만, 같은 경기는 한 조합에 하나만 넣습니다. 적중확률은 그 배당구간의 과거 적중률이며 표본 20 미만이면 통계 없음으로 보고 뺍니다. 구매현황 범위를 넣으면 구매현황 없는 경기는 빼고, 같은 %면 배당적중확률 높은 쪽을 씁니다.';
+  orig = [];
+  if (!ts || past) { $('#slips').replaceChildren(el('p', { className: 'empty' }, '조건을 정하고 [조합 추천]을 누르세요.')); }
+  ctl(); changed();
+};
+
+function apply([d, fixture]) {   // 첫 로드·새로고침 공용. 폼 값과 고른 회차는 그대로 둠
   data = d; data.open ||= [];
-  for (const r of data.open) sportName[r.sport] ||= r.sportName || r.sport;
+  for (const r of src()) sportName[r.sport] ||= r.sportName || r.sport;
+  const sel = $('#round'), cur = sel.value;
+  sel.replaceChildren(el('option', { value: '' }, '진행 중 회차'),
+    ...(data.past_rounds || []).map(p => el('option', { value: p.gmTs }, `${p.year} ${p.round}회차`)));
+  sel.value = cur;
+  header(fixture); changed();
+}
+// 데이터 새로고침: 게시된 data.json(과 고른 지난 회차 파일)만 다시 받음. 수집기는 돌리지 않음
+$('#reload').onclick = async () => {
+  const b = $('#reload'), msg = $('#rmsg'); b.disabled = true; msg.textContent = '불러오는 중…';
+  try {
+    const got = await load(), ts = $('#round').value;
+    if (ts && (got[0].past_rounds || []).some(p => String(p.gmTs) === ts)) past = pastCache[ts] = await fetchPast(ts);
+    apply(got);
+    if (ts && $('#round').value !== ts) { past = null; $('#round').dispatchEvent(new Event('change')); }   // 그 회차가 목록에서 빠짐
+    const up = Date.parse(data.updated_at);
+    msg.textContent = `새로고침됨 · 업데이트 ${isNaN(up) ? '-' : when(up)}`;
+  } catch (err) { msg.textContent = `실패: ${err.message}`; }
+  b.disabled = false;
+};
+
+load().then(got => {
   for (const f of fields) $('#' + f).value = st[f];
-  header(fixture); filters(); table(); stats(); tab(st.tab === 'stats' ? 'stats' : 'games');
+  setSort(st.sort);
+  apply(got); tab(st.tab === 'stats' ? 'stats' : 'games');
 }).catch(err => {
   $('#meta').replaceChildren(el('span', { className: 'warn' }, `데이터를 불러오지 못했습니다: ${err.message}`));
   $('#slips').replaceChildren(el('p', { className: 'empty' }, '데이터가 없어 추천할 수 없습니다. 잠시 후 새로고침하세요.'));
