@@ -83,7 +83,15 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}
 .sorts{display:flex;margin-right:auto}
 .sorts button{min-height:40px;padding:0 10px;font-size:14px;border-radius:0}.sorts button+button{border-left:0}
 .sorts button:first-child{border-radius:10px 0 0 10px}.sorts button:last-child{border-radius:0 10px 10px 0}
+/* 새로고침 결과는 버튼 글자로 잠깐 표시(폭 고정) → 헤더가 줄바꿈되며 밀리지 않게. #rmsg 는 화면낭독기용 */
+#reload{min-width:9.5em}
+#rmsg,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mini{min-height:36px;padding:0 10px;font-size:13px;border-width:1px}
+/* 조합 조건: 제목 줄(오른쪽 랜덤), 필수 표시 *, 허용폭 ± 접두 */
+.fh{display:flex;align-items:center;justify-content:space-between;gap:8px}.fh h2{margin:0}
+.req{color:#ff5a5a;margin-left:3px;font-weight:700}
+.pm{position:relative;display:block}.pm>span{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+.pm input{padding-left:26px}
 .cols{display:none}
 .cols button{min-width:64px;border-radius:10px 0 0 10px}.cols button+button{border-radius:0 10px 10px 0;border-left:0}
 @media(min-width:1000px){.cols:not([hidden]){display:flex}.slips:not(.one){grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -92,7 +100,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}
 .slip{background:rgba(14,9,52,.92);border:2px solid var(--cyan);border-radius:14px;box-shadow:0 0 24px rgba(46,242,255,.5);padding:14px 16px;min-width:0}
 .slip header{display:flex;gap:8px;align-items:center;color:var(--cyanl);border-bottom:1px solid rgba(46,242,255,.5);padding-bottom:8px}
 .slip header span{flex:1;font-size:13px;color:var(--mute)}
-.slip .copy{border-color:var(--pink);color:var(--pinkl);background:transparent;min-width:64px}
+.slip .tot{display:flex;gap:14px;text-align:right}.slip .tot .kv b{font-size:18px}   /* 총배당·적중확률: 카드 제목 줄 오른쪽 */
 .slip ol{list-style:none;margin:0;padding:0}
 /* 경기 한 줄: [메타 | ×] [경기·상대전적 | p%] [W | D | L 버튼] [구매현황 막대: 버튼 줄과 같은 폭] */
 .slip li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:7px 12px;min-width:0;align-items:center;
@@ -180,11 +188,11 @@ td.num{white-space:nowrap}
       <a target="_blank" rel="noopener" href="https://livescore.co.kr/#/sports/score_board/soccer_score.php">LIVE 스코어</a></nav></div>
   <div class="work">
     <form id="form">
-      <h2>조합 조건</h2>
-      <label>회차<select id="round"><option value="">진행 중 회차</option></select></label>
-      <label>포함 경기 수<select id="legs"></select></label>
+      <div class="fh"><h2>조합 조건</h2><button type="button" class="mini" id="rand">랜덤</button></div>
+      <label><span>회차<span class="req" aria-hidden="true">*</span></span><select id="round" aria-required="true"><option value="">진행 중 회차</option></select></label>
+      <label><span>포함 경기 수<span class="req" aria-hidden="true">*</span></span><select id="legs" aria-required="true"></select></label>
       <div class="two"><label>총배당 목표<input id="total" type="number" inputmode="decimal" step="0.01" min="1" placeholder="예: 10"></label>
-        <label>허용폭 %<input id="tol" type="number" inputmode="decimal" step="1" min="1" max="100" placeholder="10"></label></div>
+        <label>허용폭 %<span class="pm"><span aria-hidden="true">±</span><input id="tol" type="number" inputmode="decimal" step="1" min="1" max="100" placeholder="10"></span></label></div>
       <label>배당별 적중확률 최소 (%)<input id="minHit" type="number" inputmode="decimal" step="1" min="0" max="100" placeholder="예: 60"></label>
       <div class="two"><label>구매현황 최소 (%)<input id="voteMin" type="number" inputmode="decimal" step="1" min="0" max="100" placeholder="예: 20"></label>
         <label>구매현황 최대 (%)<input id="voteMax" type="number" inputmode="decimal" step="1" min="0" max="100" placeholder="예: 60"></label></div>
@@ -393,27 +401,16 @@ function tab(name) {
 }
 for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => tab(b.dataset.tab);
 
-const slipText = (legs, i) => {
-  const t = comboTotals(legs, data.odds_stats);
-  return [`아수라발발타 조합 ${i + 1} (${legs.length}경기)`,
-    ...legs.map(({ row: r, option: o }) => `${when(r.startAt)} ${r.league} ${r.home} vs ${r.away} · ${lineTxt(r)} · ${o.label} ${o.odds.toFixed(2)}`),
-    `총배당 ${t.totalOdds.toFixed(2)} · 적중확률 ${pct(t.prob)}`].join('\n');
-};
 const kv = (k, b) => el('div', { className: 'kv' }, el('small', {}, k), b);
 function slip(c, i) {
   const legs = c.legs.map(({ row, option }) => ({ row, option }));   // 카드별 편집 상태(메모리만)
   const count = el('span'), odds = el('b'), prob = el('b'), list = el('ol');
-  const res = el('b'), foot = el('footer', {}, kv('총배당', odds), kv('적중확률', prob), past && kv('결과', res));
+  const res = el('b'), foot = past && el('footer', {}, kv('결과', res));   // 지난 회차만 결과 줄
+  const tot = el('div', { className: 'tot' }, kv('총배당', odds), kv('적중확률', prob));
   const empty = el('p', { className: 'empty', tabIndex: -1 }, '남은 경기가 없습니다. [조합 추천]을 다시 누르세요.');
-  const copy = el('button', { type: 'button', className: 'copy', textContent: '복사' });
-  copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(slipText(legs, i)); copy.textContent = '복사됨'; }
-    catch { copy.textContent = '복사 실패'; }
-    setTimeout(() => { copy.textContent = '복사'; }, 1500);
-  };
   const sync = () => {
     count.textContent = `프로토 승부식 · ${legs.length}경기`;
-    if (!legs.length) { list.replaceWith(empty); foot.remove(); copy.disabled = true; return; }
+    if (!legs.length) { list.replaceWith(empty); tot.remove(); foot && foot.remove(); return; }
     const t = comboTotals(legs, data.odds_stats);
     odds.textContent = t.totalOdds.toFixed(2); prob.textContent = pct(t.prob);
     if (past) {   // 하나라도 틀리면 미적중, 결과 없는(특례·미발표) 경기는 판정에서 뺌
@@ -460,7 +457,7 @@ function slip(c, i) {
     return li;
   };
   const lis = new Map(legs.map(l => [l, leg(l)]));
-  const art = el('article', { className: 'slip' }, el('header', {}, el('b', {}, `조합 ${i + 1}`), count, copy), list, foot);
+  const art = el('article', { className: 'slip' }, el('header', {}, el('b', {}, `조합 ${i + 1}`), count, tot), list, foot);
   art.sortLegs = () => { legs.sort(sorters[st.sort]); list.append(...legs.map(l => lis.get(l))); };
   art.sortLegs();
   sync();
@@ -475,6 +472,20 @@ $('#reset').onclick = renderSlips;
 
 const fields = ['legs', 'total', 'tol', 'minHit', 'voteMin', 'voteMax'];
 $('#legs').replaceChildren(...Array.from({ length: 9 }, (_, i) => el('option', { value: i + 2 }, `${i + 2}경기`)));
+// 랜덤: 회차는 그대로, 나머지 조합 조건을 무작위로 채움(선택 항목은 각 10% 확률로 빈칸). 추천은 돌리지 않음
+$('#rand').onclick = () => {
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), opt = v => (Math.random() < 0.1 ? '' : String(v));
+  const games = new Set(rows().filter(r => r.options.length && (past || (r.status === 'selling' && r.endAt > Date.now()))).map(r => r.groupKey)).size;
+  const cur = fields.map(f => $('#' + f).value).join('|');
+  let v;
+  do {
+    const legs = ri(2, Math.max(2, Math.min(10, games))), lo = ri(0, 60);
+    v = { legs, total: opt((1.3 ** legs + Math.random() * (2.2 ** legs - 1.3 ** legs)).toFixed(1)), tol: opt(ri(5, 30)),
+      minHit: opt(ri(30, 85)), voteMin: opt(lo), voteMax: opt(ri(lo + 10, 100)) };
+  } while (fields.map(f => String(v[f])).join('|') === cur);
+  for (const f of fields) st[f] = $('#' + f).value = String(v[f]);
+  save();
+};
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
   for (const f of fields) st[f] = $('#' + f).value;
@@ -539,8 +550,11 @@ $('#reload').onclick = async () => {
     if (ts && $('#round').value !== ts) { past = null; $('#round').dispatchEvent(new Event('change')); }   // 그 회차가 목록에서 빠짐
     const up = Date.parse(data.updated_at);
     msg.textContent = `새로고침됨 · 업데이트 ${isNaN(up) ? '-' : when(up)}`;
-  } catch (err) { msg.textContent = `실패: ${err.message}`; }
+    b.textContent = '✓ 새로고침됨';
+  } catch (err) { msg.textContent = `실패: ${err.message}`; b.textContent = '✕ 실패'; }
+  b.title = msg.textContent;
   b.disabled = false;
+  setTimeout(() => { b.textContent = '데이터 새로고침'; }, 2500);
 };
 
 load().then(got => {
